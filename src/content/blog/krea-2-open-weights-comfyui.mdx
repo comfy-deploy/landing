@@ -1,0 +1,94 @@
+---
+title: "Krea 2 Open Weights in ComfyUI: Raw, Turbo and License Terms"
+description: "Krea 2 is an open-weights image model with a Raw base for LoRA training and an 8-step Turbo for inference. Setup in ComfyUI, GPU needs and license limits."
+date: 2026-11-30
+category: "Release"
+cover: ./krea-2-open-weights-comfyui/cover.jpg
+---
+
+import Figure from '../../components/blog/Figure.astro';
+import TryWorkflow from '../../components/blog/TryWorkflow.astro';
+import tdm from './krea-2-open-weights-comfyui/tdm.jpg';
+import preview from './krea-2-open-weights-comfyui/workflow-preview.webp';
+
+*Images: [Krea](https://www.krea.ai/blog/krea-2-technical-report).*
+
+In June 2026, Krea released the weights for Krea 2, an image model it trained from scratch with a focus on style and aesthetics. It ships as two checkpoints: Krea 2 Raw, an undistilled base for fine-tuning, and Krea 2 Turbo, an 8-step distilled model for fast generation. Both load in ComfyUI. We never covered it, and it is worth a look if you train style LoRAs or need quick, art-directed output.
+
+**License.** Both checkpoints use the Krea 2 Community License, which is not Apache or MIT. Commercial use is allowed only if your company, including affiliates, has under US$1,000,000 in trailing twelve-month revenue. Larger companies need a separate license from Krea. Details are in the license section below.
+
+## What is Krea 2?
+
+According to Krea's [technical report](https://www.krea.ai/blog/krea-2-technical-report), Krea 2 is a diffusion transformer with a single-stream design, where text and image tokens share attention and MLP weights. It uses one Qwen3-VL text encoder, reading features from several layers rather than only the last one. The ComfyUI team describes it as a 12B dense DiT that uses the Qwen Image VAE.
+
+The report outlines a multi-stage recipe: pretraining at 256, 512 and 1024 pixels, then midtraining on curated data, supervised fine-tuning on a small aesthetic set, preference optimization, and a reinforcement learning stage that rewards aesthetics, prompt following, text rendering and fewer artifacts.
+
+## Krea 2 Raw vs Krea 2 Turbo
+
+The two checkpoints have different jobs, and Krea's repository says to train on one and run on the other.
+
+- **Krea 2 Raw** is the base model with no distillation. Krea says it is diverse and malleable, and it is the checkpoint to use for fine-tuning, post-training and LoRA training. The repository's example uses 52 steps with a guidance scale of 3.5 and notes that Raw was trained for up to roughly 1K resolution.
+- **Krea 2 Turbo** is distilled for few-step sampling. The example runs 8 steps with guidance off, at resolutions from 1K to 2K. ComfyUI notes that Turbo gives higher quality but less variation between outputs than Raw.
+
+The recommended pairing is to train a LoRA on Raw and apply it to Turbo. Krea says LoRAs trained on Raw transfer well to Turbo, which means you get a short iteration loop at inference without training on a distilled model.
+
+<Figure
+  src={tdm}
+  alt="Diagram of Trajectory Distribution Matching: a student model denoises from noise x1 through x0.5 to x0, with noise added at each stage and real and fake models compared by a KL gradient and diffusion loss"
+  credit="Krea"
+  href="https://www.krea.ai/blog/krea-2-technical-report"
+  caption="Krea's diagram of Trajectory Distribution Matching, the method the report names for distilling Turbo."
+/>
+
+Per the report, Turbo comes from a final stage that combines guidance distillation and timestep distillation using Trajectory Distribution Matching, chosen because it needs no extra data and is relatively simple to tune. Our [FLUX 3 Image Klein post](/blog/flux-3-klein-comfyui) covers another recent open model built for few steps.
+
+## How good is it?
+
+Krea's report says Krea 2 ranks among the top 10 text-to-image models on the Artificial Analysis leaderboard, and second among models from independent labs. Krea's repository makes a stronger claim for the open model. These are Krea's own statements, and we did not verify them against the leaderboard. Run your own prompts before you commit.
+
+For context, Krea 2 enters a crowded open-weights field. [Qwen-Image 2.1](/blog/qwen-image-2-1-comfyui) is a 7B model with native transparency and a research-only license. Krea 2 is larger at about 12B and aimed at stylistic range plus an easy LoRA path.
+
+## Krea 2 ComfyUI workflow
+
+<TryWorkflow
+  title="Krea 2 Turbo text to image"
+  file="/workflow-files/krea-2-turbo-t2i.json"
+  image={preview}
+  model="Krea 2 Turbo fp8 scaled (13.1 GB), Qwen3-VL 4B fp8 text encoder (5.2 GB), Qwen Image VAE (0.3 GB), optional style LoRAs (about 0.5 GB each)"
+  gpu="L40S (48 GB) suggested"
+  source="ComfyUI official template (MIT)"
+  sourceHref="https://github.com/Comfy-Org/workflow_templates/blob/main/templates/image_krea2_turbo_t2i.json"
+/>
+
+The card uses the official ComfyUI template. **Run on ComfyDeploy** opens the ComfyDeploy import screen with the workflow loaded, so you can run it on a cloud GPU without installing anything. **Download JSON** is the file for local ComfyUI: update ComfyUI first, drag the file onto the canvas, and put the model files in `diffusion_models`, `text_encoders`, `vae` and `loras`.
+
+The template wraps the pipeline in a subgraph. It samples in 8 steps, starts at 1024x1024, and includes an optional prompt enhancement step that expands your text before generation, plus a switch for style LoRAs. Comfy-Org publishes nine example style LoRAs, such as ink wash, stippling and retro anime, each with a trigger phrase listed in the template notes. ComfyUI also says Krea 2 was trained on short, medium and long prompts and responds best to long, detailed ones.
+
+Comfy-Org also hosts BF16 and NVFP4 variants. The Turbo NVFP4 file is 7.7 GB.
+
+## The Krea 2 license, in plain terms
+
+We read the [Krea 2 license page](https://www.krea.ai/krea-2-licensing). This is a summary, not legal advice, so read the full text before shipping.
+
+- **Revenue cap.** Commercial use is allowed if total trailing twelve-month revenue, including affiliates, is under US$1,000,000. Above that, you need a separate enterprise license.
+- **Moderation.** You must put reasonable content filters in place, such as an open-source classifier, a moderation API or human review, and disclose AI-generated output where law or platform policy requires it.
+- **Naming and notices.** If you distribute a model built on Krea 2, its name must start with "Krea", and you must include a notice file pointing to the license.
+- **Termination.** Krea can end the license on 30 days' notice, and a breach ends it automatically.
+
+Above the revenue line, you need a contract with Krea before commercial use.
+
+## How to run Krea 2 in the cloud
+
+The Turbo template's files total about 18.6 GB before any LoRA. An L40S with 48 GB holds everything with room for 2K output. A 24 GB card such as an L4 or A10G may fit it at 1024 pixels, but expect tight memory at higher resolutions. Raw in BF16 is about 26 GB on its own, so it calls for an L40S or an A100. These are suggestions from file sizes, not benchmarks.
+
+## Run it on ComfyDeploy
+
+ComfyDeploy runs ComfyUI workflows on cloud GPUs. Check the revenue and moderation terms above first, since your use case determines whether the community license covers you.
+
+1. Click **Run on ComfyDeploy** in the card above to import the template.
+2. Test prompts and LoRAs in the [ComfyUI playground](/comfyui-playground) and share the link with your team.
+3. Serve it through the [ComfyUI API](/comfyui-api), so your app sends a prompt and a LoRA choice and gets an image back.
+
+More graphs are collected under [workflows](/workflows).
+
+Sources: [Krea 2 technical report](https://www.krea.ai/blog/krea-2-technical-report), [Krea 2 repository](https://github.com/krea-ai/krea-2), [ComfyUI announcement](https://blog.comfy.org/p/krea-2-open-source-models-are-now), [Krea 2 license](https://www.krea.ai/krea-2-licensing).
